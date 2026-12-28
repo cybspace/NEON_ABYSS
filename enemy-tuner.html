@@ -1,0 +1,2617 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON ABYSS — Enemy Positioning Tuner</title>
+  <style>
+    :root {
+      --bg: #07090e;
+      --panel: rgba(11, 14, 22, 0.90);
+      --border: rgba(145, 160, 210, 0.18);
+      --text: #e8ecf8;
+      --muted: #8b95b5;
+      --accent: #9b72ff;
+      --accent-2: #f5a648;
+      --danger: #e55c6b;
+      --ok: #3fcf8e;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, #121524 0%, #06080d 75%);
+    }
+
+    .stage-wrap {
+      position: relative;
+      container-type: size;
+      width: 100%;
+      height: 100%;
+      max-width: calc(100vh * 16 / 9);
+      max-height: calc(100vw * 9 / 16);
+      aspect-ratio: 16 / 9;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      background: #07090e;
+      overflow: hidden;
+    }
+
+    /* Non-blocking HUD & Cards preview overlays (scaled to the 16:9 stage) */
+    .preview-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .preview-layer.hidden {
+      display: none;
+    }
+
+    .pv-vignette {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(7,9,14,.62), transparent 21%, transparent 74%, rgba(7,9,14,.74) 100%),
+                  radial-gradient(ellipse at 50% 45%, transparent 52%, rgba(5,7,12,.52));
+    }
+
+    .pv-hero {
+      position: absolute;
+      top: 1.8cqh;
+      left: 2cqw;
+      width: 24.5cqw;
+      aspect-ratio: 720 / 259;
+      isolation: isolate;
+    }
+    .pv-hero.frame-van { aspect-ratio: 720 / 286; }
+    .pv-hero-portrait {
+      position: absolute;
+      left: 6.1%;
+      top: 10.6%;
+      width: 27%;
+      height: 78.8%;
+      overflow: hidden;
+      background: #0e0c18;
+      z-index: 0;
+    }
+    .pv-hero.frame-van .pv-hero-portrait {
+      left: 4.8%;
+      top: 12.6%;
+      width: 30.6%;
+      height: 74.8%;
+    }
+    .pv-hero-portrait img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 18%;
+      display: block;
+    }
+    .pv-hp-track {
+      position: absolute;
+      left: 39.2%;
+      top: 27.2%;
+      width: 55.1%;
+      height: 17%;
+      z-index: 0;
+      background: linear-gradient(180deg, #100b0e, #1d1519 52%, #0d090b);
+      overflow: hidden;
+    }
+    .pv-hero.frame-van .pv-hp-track {
+      left: 41.7%;
+      top: 30.1%;
+      width: 52.8%;
+      height: 15%;
+    }
+    .pv-hp-fill {
+      width: 78%;
+      height: 100%;
+      background: linear-gradient(180deg, #ff7c89 0%, #df263a 42%, #971122 100%);
+    }
+    .pv-hero-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .pv-hero-meta {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      color: #f4ecda;
+      text-shadow: 0 1px 3px #000;
+      font-weight: 700;
+    }
+    .pv-hero-name {
+      position: absolute;
+      left: 40%;
+      right: 9%;
+      top: 13.5%;
+      font-size: 0.95cqw;
+      line-height: 1;
+      white-space: nowrap;
+    }
+    .pv-hero.frame-van .pv-hero-name { left: 42.5%; top: 16%; }
+    .pv-hero-hp {
+      position: absolute;
+      left: 39.7%;
+      width: 54%;
+      top: 28.2%;
+      height: 15.1%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95cqw;
+      color: #fff6f7;
+    }
+    .pv-hero.frame-van .pv-hero-hp { left: 42.2%; width: 51.8%; top: 31.1%; height: 12.9%; }
+
+    .pv-banner {
+      position: absolute;
+      left: 50%;
+      top: 0.4cqh;
+      transform: translateX(-50%);
+      width: 27cqw;
+      aspect-ratio: 768 / 225;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.75));
+    }
+    .pv-banner img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .pv-banner-title {
+      position: absolute;
+      top: 19%;
+      left: 11%;
+      right: 11%;
+      height: 36%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2cqw;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #f5ebd6;
+      text-shadow: 0 2px 6px #000;
+    }
+    .pv-banner-sub {
+      position: absolute;
+      top: 71.5%;
+      left: 34.5%;
+      width: 31%;
+      height: 21%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8cqw;
+      font-weight: 700;
+      color: #f3d796;
+      text-shadow: 0 1px 3px #000;
+    }
+
+    .pv-bottom-left {
+      position: absolute;
+      left: 2cqw;
+      bottom: 1.6cqh;
+      width: 20.5cqw;
+      display: flex;
+      align-items: stretch;
+      gap: 0.5cqw;
+    }
+    .pv-energy {
+      position: relative;
+      width: 6.8cqw;
+      aspect-ratio: 320 / 210;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.72));
+    }
+    .pv-energy img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .pv-energy strong {
+      position: relative;
+      z-index: 1;
+      font-size: 1.75cqw;
+      line-height: 1;
+      color: #ffe28c;
+      text-shadow: 0 2px 4px #000;
+    }
+    .pv-energy span {
+      position: relative;
+      z-index: 1;
+      font-size: 0.55cqw;
+      letter-spacing: 0.08em;
+      color: #c9b896;
+      text-transform: uppercase;
+    }
+    .pv-mech {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0.5cqw 0.7cqw;
+      background: linear-gradient(155deg, rgba(36,35,49,.92), rgba(12,14,24,.95));
+      border: 1.5px solid rgba(200,175,230,.55);
+      clip-path: polygon(7% 0,93% 0,100% 16%,100% 84%,93% 100%,7% 100%,0 84%,0 16%);
+      font-size: 0.85cqw;
+      color: #e4d6ff;
+    }
+
+    .pv-bottom-right {
+      position: absolute;
+      right: 2cqw;
+      bottom: 1.6cqh;
+      width: 14cqw;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0.6cqh;
+    }
+    .pv-piles {
+      display: flex;
+      gap: 0.5cqw;
+    }
+    .pv-pile {
+      position: relative;
+      width: 4.1cqw;
+      aspect-ratio: 256 / 361;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 0 1px 3px #000;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,.72));
+    }
+    .pv-pile img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .pv-pile strong {
+      position: relative;
+      z-index: 1;
+      font-size: 1.25cqw;
+      color: #fff4db;
+    }
+    .pv-pile span {
+      position: relative;
+      z-index: 1;
+      font-size: 0.55cqw;
+      color: #e6d9be;
+    }
+    .pv-endturn {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 512 / 184;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.76));
+    }
+    .pv-endturn img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .pv-endturn span {
+      position: relative;
+      z-index: 1;
+      font-size: 1.05cqw;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #fff2cc;
+      text-shadow: 0 2px 4px #180700;
+    }
+
+    /* 4-card fan matching .slot / .card in hud.css */
+    .pv-hand {
+      position: absolute;
+      left: 50%;
+      bottom: 1.2cqh;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 6;
+    }
+    .pv-slot {
+      position: relative;
+      width: min(11.8cqw, 20.5cqh);
+      transform: translateY(calc(var(--n) * var(--n) * 0.32cqh)) rotate(calc(var(--n) * 3.3deg));
+      filter: drop-shadow(0 0.6cqh 0.6cqh rgba(0, 0, 0, 0.72));
+    }
+    .pv-slot + .pv-slot {
+      margin-left: -1.1cqw;
+    }
+    .pv-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 512 / 804;
+      isolation: isolate;
+    }
+    .pv-card-art {
+      position: absolute;
+      left: 10.2%;
+      top: 16.4%;
+      width: 79.6%;
+      height: 41.8%;
+      overflow: hidden;
+      background: #0c0d14;
+      z-index: 0;
+    }
+    .pv-card-art img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .pv-card-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      z-index: 1;
+    }
+    .pv-card-cost {
+      position: absolute;
+      top: 2.3%;
+      left: 3.1%;
+      width: 23.2%;
+      height: 14.3%;
+      display: grid;
+      place-items: center;
+      font-size: 1.5cqw;
+      font-weight: 800;
+      color: #fff6cf;
+      text-shadow: 0 2px 3px #000;
+      z-index: 2;
+    }
+    .pv-card-name {
+      position: absolute;
+      top: 3.6%;
+      left: 28.5%;
+      right: 10%;
+      height: 11.2%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72cqw;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: #f7f1e3;
+      text-shadow: 0 1px 3px #000;
+      z-index: 2;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas.dragging {
+      cursor: grabbing;
+    }
+
+    .top-bar {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 2px;
+      backdrop-filter: blur(10px);
+    }
+
+    button {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font: inherit;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    button.active {
+      background: rgba(155, 114, 255, 0.25);
+      border-color: rgba(155, 114, 255, 0.65);
+      color: #fff;
+    }
+
+    button.accent {
+      background: rgba(155, 114, 255, 0.22);
+      border-color: rgba(155, 114, 255, 0.55);
+    }
+
+    button.accent:hover {
+      background: rgba(155, 114, 255, 0.36);
+    }
+
+    button.warn {
+      background: rgba(245, 166, 72, 0.16);
+      border-color: rgba(245, 166, 72, 0.45);
+      color: #ffd59c;
+    }
+
+    button.danger {
+      border-color: rgba(229, 92, 107, 0.45);
+      color: #ff9ba6;
+    }
+
+    button.danger:hover {
+      background: rgba(229, 92, 107, 0.2);
+    }
+
+    .panel-toggle {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 30;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+    }
+
+    .panel {
+      position: fixed;
+      top: 46px;
+      right: 10px;
+      bottom: 10px;
+      width: 312px;
+      max-width: calc(100vw - 20px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      backdrop-filter: blur(14px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      overflow-y: auto;
+      z-index: 25;
+      box-shadow: 0 14px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .panel.collapsed {
+      display: none;
+    }
+
+    .section {
+      border-top: 1px solid var(--border);
+      padding-top: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .section:first-child {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .row.wrap {
+      flex-wrap: wrap;
+    }
+
+    .grow {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slot-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .slot-btn {
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      padding: 5px 4px;
+      text-align: center;
+      font-size: 11px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .slot-btn.active {
+      background: rgba(245, 166, 72, 0.22);
+      border-color: rgba(245, 166, 72, 0.72);
+      color: #fff;
+    }
+
+    .enemy-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 3px;
+      max-height: 172px;
+      overflow-y: auto;
+      padding-right: 3px;
+    }
+
+    .enemy-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.025);
+      text-align: left;
+      font-size: 11px;
+    }
+
+    .enemy-item:hover {
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .enemy-item.active {
+      background: rgba(155, 114, 255, 0.24);
+      border-color: rgba(155, 114, 255, 0.6);
+      color: #fff;
+    }
+
+    .badge {
+      font-size: 9px;
+      padding: 1px 5px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .badge.tuned {
+      border-color: rgba(63, 207, 142, 0.6);
+      color: var(--ok);
+      background: rgba(63, 207, 142, 0.12);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: 54px 1fr 62px;
+      align-items: center;
+      gap: 6px;
+    }
+
+    label {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.42);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 5px;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .meta-line {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 10.5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    textarea {
+      width: 100%;
+      height: 118px;
+      background: rgba(0, 0, 0, 0.5);
+      color: #d7e2ff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 10.5px;
+      line-height: 1.35;
+      resize: vertical;
+      user-select: text;
+    }
+
+    .hint {
+      position: fixed;
+      left: 10px;
+      bottom: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(11, 14, 22, 0.78);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10.5px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 99px;
+      background: rgba(20, 26, 40, 0.96);
+      border: 1px solid rgba(63, 207, 142, 0.65);
+      color: #caffea;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s;
+      z-index: 40;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* Interactive HUD Tuner mode */
+    .hud-item {
+      position: absolute;
+      transform: translate(-50%, -50%) scale(var(--s, 1));
+      transform-origin: center center;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    .stage-wrap.hud-edit-mode .hud-item {
+      pointer-events: auto;
+      cursor: grab;
+    }
+
+    .stage-wrap.hud-edit-mode .hud-item.hud-dragging {
+      cursor: grabbing;
+    }
+
+    .stage-wrap.hud-edit-mode .hud-item:hover {
+      outline: 1px dashed rgba(121, 222, 255, 0.72);
+      outline-offset: 2px;
+    }
+
+    .stage-wrap.hud-edit-mode .hud-item.hud-selected {
+      outline: 2px solid #79deff;
+      outline-offset: 3px;
+      z-index: 20 !important;
+    }
+
+    .hud-tag {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: -20px;
+      transform: translateX(-50%);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(10, 14, 24, 0.94);
+      border: 1px solid rgba(121, 222, 255, 0.75);
+      color: #bff2ff;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 30;
+    }
+
+    .stage-wrap.hud-edit-mode .hud-item.hud-selected .hud-tag {
+      display: block;
+    }
+
+    /* Individual HUD preview element sizing (anchored at center via .hud-item) */
+    .pv-hero-box {
+      width: 24.5cqw;
+      aspect-ratio: 720 / 259;
+      isolation: isolate;
+    }
+    .pv-hero-box.frame-van { aspect-ratio: 720 / 286; }
+
+    .pv-banner-box {
+      width: 27cqw;
+      aspect-ratio: 768 / 225;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.75));
+    }
+    .pv-banner-box img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .pv-energy-box {
+      width: 6.8cqw;
+      aspect-ratio: 320 / 210;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.72));
+    }
+    .pv-energy-box img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .pv-energy-box strong { position: relative; z-index: 1; font-size: 1.75cqw; line-height: 1; color: #ffe28c; text-shadow: 0 2px 4px #000; }
+    .pv-energy-box span { position: relative; z-index: 1; font-size: 0.55cqw; letter-spacing: 0.08em; color: #c9b896; text-transform: uppercase; }
+
+    .pv-mech-box {
+      width: 12.8cqw;
+      aspect-ratio: 440 / 150;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0 1cqw;
+      font-size: 0.82cqw;
+      color: #e4d6ff;
+      text-shadow: 0 1px 3px #000;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.72));
+    }
+    .pv-mech-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 0; }
+    .pv-mech-box strong, .pv-mech-box span { position: relative; z-index: 1; }
+
+    .pv-pile-box {
+      width: 4.5cqw;
+      aspect-ratio: 256 / 361;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-shadow: 0 1px 3px #000;
+      filter: drop-shadow(0 6px 12px rgba(0,0,0,.72));
+    }
+    .pv-pile-box img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .pv-pile-box strong { position: relative; z-index: 1; font-size: 1.3cqw; color: #fff4db; }
+    .pv-pile-box span { position: relative; z-index: 1; font-size: 0.56cqw; color: #e6d9be; }
+
+    .pv-endturn-box {
+      width: 13.8cqw;
+      aspect-ratio: 512 / 184;
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.76));
+    }
+    .pv-endturn-box img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .pv-endturn-box span { position: relative; z-index: 1; font-size: 1.05cqw; font-weight: 800; letter-spacing: 0.05em; color: #fff2cc; text-shadow: 0 2px 4px #180700; }
+
+    .pv-enemy-plate-box {
+      width: 16cqw;
+      aspect-ratio: 480 / 160;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0 1.2cqw;
+      text-align: center;
+      color: #f5efe4;
+      text-shadow: 0 1px 3px #000;
+      filter: drop-shadow(0 6px 14px rgba(0,0,0,.75));
+    }
+    .pv-enemy-plate-box img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; z-index: 0; }
+    .pv-enemy-plate-box strong { position: relative; z-index: 1; font-size: 0.9cqw; letter-spacing: 0.04em; }
+    .pv-enemy-plate-box span { position: relative; z-index: 1; font-size: 0.72cqw; color: #ffc17e; }
+    .pv-enemy-hp {
+      position: relative;
+      z-index: 1;
+      width: 82%;
+      height: 0.55cqh;
+      background: #232836;
+      margin: 0.35cqh 0 0.2cqh;
+      overflow: hidden;
+    }
+    .pv-enemy-hp b { display: block; width: 72%; height: 100%; background: linear-gradient(90deg, #e2384b, #ff6c7c); }
+
+    .pv-hand-box {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .panel-mode-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="stage-wrap">
+      <canvas id="scene"></canvas>
+
+      <!-- Realistic HUD preview overlay (pointer-events: none in Enemies mode; interactive in HUD mode) -->
+      <div class="preview-layer hidden" id="hudOverlay">
+        <div class="pv-vignette"></div>
+
+        <div class="hud-item pv-hero-box" id="pvHero" data-hud-id="heroHud">
+          <div class="hud-tag"></div>
+          <div class="pv-hero-portrait"><img id="pvHeroPortrait" src="/assets/portraits/ARC.webp" alt="" draggable="false" /></div>
+          <div class="pv-hp-track"><div class="pv-hp-fill"></div></div>
+          <img class="pv-hero-frame" id="pvHeroFrame" src="/assets/hero-frame-arc.webp" alt="" draggable="false" />
+          <div class="pv-hero-meta">
+            <div class="pv-hero-name" id="pvHeroName">АРКАНИСТ · 58/74</div>
+            <div class="pv-hero-hp">58 / 74</div>
+          </div>
+        </div>
+
+        <div class="hud-item pv-banner-box" id="pvBanner" data-hud-id="locationBanner">
+          <div class="hud-tag"></div>
+          <img src="/assets/location-banner-frame.webp" alt="" draggable="false" />
+          <div class="pv-banner-title" id="pvBannerTitle">БАСТИОН · ОРУЖЕЙНАЯ</div>
+          <div class="pv-banner-sub" id="pvBannerSub">Этап 1 · Бой</div>
+        </div>
+
+        <div class="hud-item pv-enemy-plate-box" id="pvEnemyPlate" data-hud-id="enemyPlate">
+          <div class="hud-tag"></div>
+          <img id="pvEnemyPlateFrame" src="/assets/enemy-frame.webp" alt="" draggable="false" />
+          <strong id="pvEnemyPlateName">1 · СТРАЖ</strong>
+          <div class="pv-enemy-hp"><b></b></div>
+          <span>36 / 50 HP · ⚔ 8</span>
+        </div>
+
+        <div class="hud-item pv-energy-box" id="pvEnergy" data-hud-id="energyBadge">
+          <div class="hud-tag"></div>
+          <img src="/assets/energy-frame.webp" alt="" draggable="false" />
+          <strong>3/3</strong>
+          <span>энергия</span>
+        </div>
+
+        <div class="hud-item pv-mech-box" id="pvMech" data-hud-id="mechBadge">
+          <div class="hud-tag"></div>
+          <img id="pvMechFrame" src="/assets/mech-frame-arc.webp" alt="" draggable="false" />
+          <strong id="pvMechTitle">ИСКРЫ · 2/4</strong>
+          <span id="pvMechSub">Резонанс готов</span>
+        </div>
+
+        <div class="hud-item pv-pile-box" id="pvDrawPile" data-hud-id="drawPile">
+          <div class="hud-tag"></div>
+          <img src="/assets/pile-frame.webp" alt="" draggable="false" />
+          <strong>8</strong>
+          <span>колода</span>
+        </div>
+
+        <div class="hud-item pv-pile-box" id="pvDiscardPile" data-hud-id="discardPile">
+          <div class="hud-tag"></div>
+          <img src="/assets/pile-frame.webp" alt="" draggable="false" />
+          <strong>3</strong>
+          <span>сброс</span>
+        </div>
+
+        <div class="hud-item pv-endturn-box" id="pvEndTurn" data-hud-id="endTurn">
+          <div class="hud-tag"></div>
+          <img src="/assets/end-turn-frame.webp" alt="" draggable="false" />
+          <span>КОНЕЦ ХОДА</span>
+        </div>
+      </div>
+
+      <!-- 4-card fan preview overlay -->
+      <div class="preview-layer hidden" id="cardsOverlay">
+        <div class="hud-item pv-hand-box" id="pvHand" data-hud-id="cardFan"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <div class="pill-group" id="editTargetSwitcher" title="Режим редактирования">
+      <button data-target="enemies" class="active">Edit: Enemies</button>
+      <button data-target="hud">Edit: HUD</button>
+    </div>
+    <div class="pill-group" id="stageSwitcher" title="Фон комнаты (Bastion)">
+      <button data-stage="1" class="active">Stage 1</button>
+      <button data-stage="2">Stage 2</button>
+      <button data-stage="3">Stage 3</button>
+    </div>
+    <div class="pill-group" id="modeSwitcher" title="Количество врагов на экране">
+      <button data-mode="1" class="active">Solo</button>
+      <button data-mode="2">2 Enemies</button>
+      <button data-mode="3">3 Enemies</button>
+    </div>
+    <div class="pill-group">
+      <button id="toggleGuidesBtn" class="active" title="Сетка, центр X и линия пола">Guides</button>
+      <button id="toggleFgBtn" class="active" title="Передний план (арка/колонны)">FG</button>
+      <button id="toggleEmissiveBtn" class="active" title="Свечение комнаты">Glow</button>
+    </div>
+    <div class="pill-group">
+      <button id="toggleHudBtn" title="Показать/скрыть макет HUD (U)">HUD</button>
+      <button id="toggleCardsBtn" title="Показать/скрыть веер из 4 карт (C)">Cards</button>
+    </div>
+  </div>
+
+  <button class="panel-toggle" id="panelToggleBtn" title="Скрыть/показать панель (H)">Hide Panel</button>
+
+  <aside class="panel" id="panel">
+    <div id="enemyPanelWrap">
+    <div class="section">
+      <div class="section-title">
+        <span>Active Slot</span>
+        <span id="savedStatus" style="color: var(--ok); text-transform:none;">auto-saved</span>
+      </div>
+      <div class="slot-tabs" id="slotTabs"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>Enemy Sprite</span>
+        <span id="enemyCount">17</span>
+      </div>
+      <div class="row" id="stageFilter">
+        <button data-filter="all" class="active">All</button>
+        <button data-filter="1">S1</button>
+        <button data-filter="2">S2</button>
+        <button data-filter="3">S3</button>
+      </div>
+      <div class="enemy-list" id="enemyList"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>Global Slot Position</span>
+        <span id="slotPosLabel" style="color:var(--accent-2); text-transform:none;">solo</span>
+      </div>
+
+      <div class="control-grid">
+        <label for="inputX">X (%)</label>
+        <input id="rangeX" type="range" min="0" max="100" step="0.1" />
+        <input id="inputX" type="number" min="0" max="100" step="0.1" />
+      </div>
+
+      <div class="control-grid">
+        <label for="inputY">Y (%)</label>
+        <input id="rangeY" type="range" min="15" max="105" step="0.1" />
+        <input id="inputY" type="number" min="15" max="105" step="0.1" />
+      </div>
+
+      <div class="meta-line">
+        <span id="bottomReadout">bottom: 31.8%</span>
+        <span id="slotSharedHint">shared by all enemies</span>
+      </div>
+
+      <div class="row wrap">
+        <button id="center50Btn">Center 50%</button>
+        <button id="center532Btn">Center 53.2%</button>
+        <button id="floorResetBtn">Floor 68.2%</button>
+        <button id="resetSlotPosBtn" class="warn">Reset Slot Pos</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>Enemy Scale</span>
+        <span id="selectedLabel" style="color:#fff; text-transform:none; font-size:10.5px;"></span>
+      </div>
+
+      <div class="control-grid">
+        <label for="inputScale">Scale</label>
+        <input id="rangeScale" type="range" min="0.10" max="0.95" step="0.005" />
+        <input id="inputScale" type="number" min="0.10" max="0.95" step="0.005" />
+      </div>
+
+      <div class="meta-line">
+        <span id="heightReadout">height: 35.0% of room</span>
+        <span id="scaleSourceHint">default</span>
+      </div>
+
+      <div class="check-row">
+        <label><input id="flipXCheck" type="checkbox" /> flipX</label>
+        <label><input id="rimLightCheck" type="checkbox" checked /> chamber rim light</label>
+      </div>
+
+      <div class="check-row">
+        <label><input id="hudOverlayCheck" type="checkbox" /> HUD (U)</label>
+        <label><input id="cardsOverlayCheck" type="checkbox" /> Cards (C)</label>
+        <span class="pill-group" id="hudClassSwitcher" style="padding:1px;">
+          <button data-cls="ARC" class="active" style="padding:2px 6px; font-size:10px;">ARC</button>
+          <button data-cls="VAN" style="padding:2px 6px; font-size:10px;">VAN</button>
+          <button data-cls="SPE" style="padding:2px 6px; font-size:10px;">SPE</button>
+        </span>
+      </div>
+
+      <div class="row wrap">
+        <button id="resetEnemyScaleBtn" class="warn grow">Reset Enemy Scale (slot)</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">
+        <span>Export JSON</span>
+        <span id="tunedCount">0 scales</span>
+      </div>
+      <div class="row">
+        <button id="exportModeFull" class="active">Full Export</button>
+        <button id="exportModeCurrent">Current Slot</button>
+        <button id="exportModePositions">Positions</button>
+      </div>
+      <textarea id="jsonOut" readonly spellcheck="false"></textarea>
+      <div class="row wrap">
+        <button id="copyCurrentBtn" class="accent grow">Copy Current</button>
+        <button id="copyAllBtn" class="accent grow">Copy ALL</button>
+        <button id="resetAllBtn" class="danger">Reset ALL</button>
+      </div>
+    </div>
+    </div><!-- /enemyPanelWrap -->
+
+    <div id="hudPanelWrap" class="panel-mode-hidden">
+      <div class="section">
+        <div class="section-title">
+          <span>HUD Elements</span>
+          <span style="color:var(--ok); text-transform:none;">auto-saved</span>
+        </div>
+        <div class="enemy-list" id="hudElementList" style="max-height:220px;"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <span>HUD Transform</span>
+          <span id="hudSelectedLabel" style="color:#79deff; text-transform:none;">heroHud</span>
+        </div>
+
+        <div class="control-grid">
+          <label for="hudInputX">X (%)</label>
+          <input id="hudRangeX" type="range" min="0" max="100" step="0.1" />
+          <input id="hudInputX" type="number" min="0" max="100" step="0.1" />
+        </div>
+
+        <div class="control-grid">
+          <label for="hudInputY">Y (%)</label>
+          <input id="hudRangeY" type="range" min="0" max="100" step="0.1" />
+          <input id="hudInputY" type="number" min="0" max="100" step="0.1" />
+        </div>
+
+        <div class="control-grid">
+          <label for="hudInputScale">Scale</label>
+          <input id="hudRangeScale" type="range" min="0.4" max="2.0" step="0.01" />
+          <input id="hudInputScale" type="number" min="0.4" max="2.0" step="0.01" />
+        </div>
+
+        <div class="check-row">
+          <span>Class:</span>
+          <span class="pill-group" id="hudClassSwitcherPanel" style="padding:1px;">
+            <button data-cls="ARC" class="active" style="padding:2px 6px; font-size:10px;">ARC</button>
+            <button data-cls="VAN" style="padding:2px 6px; font-size:10px;">VAN</button>
+            <button data-cls="SPE" style="padding:2px 6px; font-size:10px;">SPE</button>
+          </span>
+        </div>
+
+        <div class="row wrap">
+          <button id="resetHudElBtn" class="warn grow">Reset HUD element</button>
+          <button id="resetAllHudBtn" class="danger">Reset ALL HUD</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">
+          <span>HUD JSON</span>
+          <span style="color:var(--muted); text-transform:none;">center X/Y% + scale</span>
+        </div>
+        <textarea id="hudJsonOut" readonly spellcheck="false" style="height:170px;"></textarea>
+        <div class="row wrap">
+          <button id="copyHudJsonBtn" class="accent grow">Copy HUD JSON</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="hint">Drag: move X/Y · Wheel: scale (Shift = fine) · Arrows: nudge · U: HUD · C: Cards · H: panel</div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'neon_abyss_enemy_tuner_v2';
+    const HUD_STORAGE_KEY = 'neon_abyss_hud_tuner_v1';
+    const BG_OVERSCAN = 1.04;
+    const DEFAULT_FLOOR_NORM = 0.682;
+
+    const HUD_ELEMENTS = [
+      { id: 'heroHud',        label: 'Hero Status (Top-Left)' },
+      { id: 'locationBanner', label: 'Location Banner (Top-Center)' },
+      { id: 'enemyPlate',     label: 'Enemy Nameplate' },
+      { id: 'energyBadge',    label: 'Energy Badge' },
+      { id: 'mechBadge',      label: 'Mechanic Plate (ARC/VAN/SPE)' },
+      { id: 'cardFan',        label: 'Card Fan (4 Cards)' },
+      { id: 'drawPile',       label: 'Draw Pile' },
+      { id: 'discardPile',    label: 'Discard Pile' },
+      { id: 'endTurn',        label: 'End Turn Button' },
+    ];
+
+    const DEFAULT_HUD_LAYOUT = {
+      heroHud:        { xPct: 14.3, yPct: 9.6,  scale: 1.0 },
+      locationBanner: { xPct: 50.0, yPct: 7.4,  scale: 1.0 },
+      enemyPlate:     { xPct: 51.5, yPct: 20.5, scale: 1.0 },
+      energyBadge:    { xPct: 5.5,  yPct: 92.2, scale: 1.0 },
+      mechBadge:      { xPct: 16.0, yPct: 92.2, scale: 1.0 },
+      cardFan:        { xPct: 50.0, yPct: 83.2, scale: 1.0 },
+      drawPile:       { xPct: 27.6, yPct: 88.2, scale: 1.0 },
+      discardPile:    { xPct: 72.4, yPct: 88.2, scale: 1.0 },
+      endTurn:        { xPct: 91.0, yPct: 91.8, scale: 1.0 },
+    };
+
+    function cloneDefaultHudLayout() {
+      const out = {};
+      for (const [k, v] of Object.entries(DEFAULT_HUD_LAYOUT)) {
+        out[k] = { xPct: v.xPct, yPct: v.yPct, scale: v.scale };
+      }
+      return out;
+    }
+
+    let editTarget = 'enemies'; // 'enemies' | 'hud'
+    let selectedHudId = 'heroHud';
+    let hudLayout = loadHudLayout();
+
+    function loadHudLayout() {
+      const base = cloneDefaultHudLayout();
+      try {
+        const raw = localStorage.getItem(HUD_STORAGE_KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return base;
+        for (const k of Object.keys(base)) {
+          if (parsed[k] && typeof parsed[k] === 'object') {
+            base[k] = {
+              xPct: typeof parsed[k].xPct === 'number' ? parsed[k].xPct : base[k].xPct,
+              yPct: typeof parsed[k].yPct === 'number' ? parsed[k].yPct : base[k].yPct,
+              scale: typeof parsed[k].scale === 'number' ? parsed[k].scale : base[k].scale,
+            };
+          }
+        }
+        return base;
+      } catch {
+        return base;
+      }
+    }
+
+    let hudSaveTimer = null;
+    function saveHudLayout() {
+      if (hudSaveTimer) clearTimeout(hudSaveTimer);
+      hudSaveTimer = setTimeout(() => {
+        try { localStorage.setItem(HUD_STORAGE_KEY, JSON.stringify(hudLayout)); } catch {}
+      }, 60);
+    }
+
+    const SLOT_KEYS_BY_MODE = {
+      1: ['solo'],
+      2: ['pair_left', 'pair_right'],
+      3: ['trio_left', 'trio_center', 'trio_right'],
+    };
+
+    const SLOT_SHORT_LABELS = {
+      solo: 'solo',
+      pair_left: 'left',
+      pair_right: 'right',
+      trio_left: 'left',
+      trio_center: 'center',
+      trio_right: 'right',
+    };
+
+    // Shared global default positions (matches src/presentation/enemyLayout.ts)
+    const DEFAULT_POSITIONS = {
+      solo:        { xPct: 53.2, yPct: 68.2 },
+      pair_left:   { xPct: 40.5, yPct: 68.2 },
+      pair_right:  { xPct: 59.5, yPct: 68.2 },
+      trio_left:   { xPct: 38.0, yPct: 68.2 },
+      trio_center: { xPct: 50.0, yPct: 66.6 },
+      trio_right:  { xPct: 62.0, yPct: 68.2 },
+    };
+
+    // Matches speciesFiles & hFrac hierarchy in src/presentation/room.ts
+    const ENEMIES = [
+      { id: 'drone_s1_idle',       label: 'Drone S1',         stage: 1, role: 'fly',   defaultHFrac: 0.28,  hoverOffset: 0.075 },
+      { id: 'guard_idle',          label: 'Guard S1 (idle)',  stage: 1, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'guard_attack',        label: 'Guard S1 (atk)',   stage: 1, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'soldier_s1_idle',     label: 'Soldier S1',       stage: 1, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'punisher_idle',       label: 'Punisher (Elite)', stage: 1, role: 'elite', defaultHFrac: 0.435, hoverOffset: 0 },
+      { id: 'warden_boss_idle',    label: 'Warden (Boss)',    stage: 1, role: 'boss',  defaultHFrac: 0.485, hoverOffset: 0 },
+
+      { id: 'drone_s2_idle',       label: 'Welder Drone S2',  stage: 2, role: 'fly',   defaultHFrac: 0.28,  hoverOffset: 0.075 },
+      { id: 'guard_s2_idle',       label: 'Tempered Guard S2',stage: 2, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'soldier_s2_idle',     label: 'Assault S2',       stage: 2, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'stoker_idle',         label: 'Stoker S2',        stage: 2, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'smith_boss_idle',     label: 'Smith (Boss)',     stage: 2, role: 'boss',  defaultHFrac: 0.485, hoverOffset: 0 },
+
+      { id: 'drone_s3_idle',       label: 'Sentry Drone S3',  stage: 3, role: 'fly',   defaultHFrac: 0.28,  hoverOffset: 0.075 },
+      { id: 'guard_s3_idle',       label: 'Crypt Guard S3',   stage: 3, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'soldier_s3_idle',     label: 'Guardsman S3',     stage: 3, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'veteran_idle',        label: 'Veteran S3',       stage: 3, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'spotter_idle',        label: 'Spotter S3',       stage: 3, role: 'std',   defaultHFrac: 0.35,  hoverOffset: 0 },
+      { id: 'commander_boss_idle', label: 'Commander (Boss)', stage: 3, role: 'boss',  defaultHFrac: 0.485, hoverOffset: 0 },
+    ];
+
+    const ENEMY_MAP = new Map(ENEMIES.map(e => [e.id, e]));
+
+    function round1(v) { return Math.round(v * 10) / 10; }
+    function round3(v) { return Math.round(v * 1000) / 1000; }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    function slotKeysForMode(mode) {
+      return SLOT_KEYS_BY_MODE[mode] || SLOT_KEYS_BY_MODE[1];
+    }
+
+    function activeSlotKey() {
+      const keys = slotKeysForMode(state.mode);
+      const idx = clamp(state.activeSlot, 0, keys.length - 1);
+      state.activeSlot = idx;
+      return keys[idx];
+    }
+
+    function activeEnemyId() {
+      const key = activeSlotKey();
+      return state.assigned[key] || 'guard_idle';
+    }
+
+    function defaultScaleFor(enemyId, slotKey) {
+      const enemy = ENEMY_MAP.get(enemyId) || ENEMIES[1];
+      const crowdScale = slotKey.startsWith('trio_') ? 0.9 : 1;
+      return round3(enemy.defaultHFrac * crowdScale);
+    }
+
+    function getPos(slotKey) {
+      return state.positions[slotKey] || { ...DEFAULT_POSITIONS[slotKey] };
+    }
+
+    function getScale(enemyId, slotKey) {
+      const byEnemy = state.scales[enemyId];
+      if (byEnemy && typeof byEnemy[slotKey] === 'number') return byEnemy[slotKey];
+      return defaultScaleFor(enemyId, slotKey);
+    }
+
+    function hasCustomScale(enemyId, slotKey) {
+      return Boolean(state.scales[enemyId] && typeof state.scales[enemyId][slotKey] === 'number');
+    }
+
+    function setScale(enemyId, slotKey, value) {
+      if (!state.scales[enemyId]) state.scales[enemyId] = {};
+      state.scales[enemyId][slotKey] = round3(clamp(value, 0.1, 0.95));
+      saveState();
+    }
+
+    function getFlipX(enemyId) {
+      return Boolean(state.flipX[enemyId]);
+    }
+
+    function cloneDefaultPositions() {
+      const out = {};
+      for (const [k, v] of Object.entries(DEFAULT_POSITIONS)) {
+        out[k] = { xPct: v.xPct, yPct: v.yPct };
+      }
+      return out;
+    }
+
+    function createInitialState() {
+      return {
+        stage: 1,
+        mode: 1,
+        activeSlot: 0,
+        filter: 'all',
+        exportMode: 'full',
+        showGuides: true,
+        showFg: true,
+        showEmissive: true,
+        rimLight: true,
+        showHud: false,
+        showCards: false,
+        hudClass: 'ARC',
+        panelCollapsed: false,
+        // Shared global slot positions (same for all enemy types)
+        positions: cloneDefaultPositions(),
+        // Per-enemy, per-slot scales: { [enemyId]: { [slotKey]: hFrac } }
+        scales: {},
+        // Optional per-enemy flipX map
+        flipX: {},
+        // Which enemy sprite is currently previewed in each slot
+        assigned: {
+          solo: 'guard_idle',
+          pair_left: 'guard_idle',
+          pair_right: 'soldier_s1_idle',
+          trio_left: 'guard_idle',
+          trio_center: 'soldier_s1_idle',
+          trio_right: 'drone_s1_idle',
+        },
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      const base = createInitialState();
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return base;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return base;
+        return {
+          ...base,
+          ...parsed,
+          positions: { ...cloneDefaultPositions(), ...(parsed.positions || {}) },
+          scales: parsed.scales && typeof parsed.scales === 'object' ? parsed.scales : {},
+          flipX: parsed.flipX && typeof parsed.flipX === 'object' ? parsed.flipX : {},
+          assigned: { ...base.assigned, ...(parsed.assigned || {}) },
+        };
+      } catch {
+        return base;
+      }
+    }
+
+    let saveTimer = null;
+    function saveState() {
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // ignore quota errors
+        }
+      }, 60);
+    }
+
+    // Image cache
+    const imgCache = new Map();
+    function loadImg(path) {
+      let img = imgCache.get(path);
+      if (!img) {
+        img = new Image();
+        img.src = path;
+        img.onload = draw;
+        imgCache.set(path, img);
+      }
+      return img;
+    }
+
+    const stageAssets = [1, 2, 3].map(s => ({
+      far: loadImg(`/assets/rooms/bastion/stage${s}_far.webp`),
+      mid: loadImg(`/assets/rooms/bastion/stage${s}_mid.webp`),
+      fg: loadImg(`/assets/rooms/bastion/stage${s}_fg.webp`),
+      midEther: loadImg(`/assets/rooms/bastion/stage${s}_emissive_ether.webp`),
+      midAmber: loadImg(`/assets/rooms/bastion/stage${s}_emissive_amber.webp`),
+      fgEther: loadImg(`/assets/rooms/bastion/stage${s}_fg_emissive_ether.webp`),
+      fgAmber: loadImg(`/assets/rooms/bastion/stage${s}_fg_emissive_amber.webp`),
+    }));
+
+    ENEMIES.forEach(e => loadImg(`/assets/enemies/bastion/${e.id}.webp`));
+
+    // Canvas & offscreen sprite buffer (matches room.ts 320x480 rim lighting buffer)
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const spriteBuf = document.createElement('canvas');
+    spriteBuf.width = 320;
+    spriteBuf.height = 480;
+    const sCtx = spriteBuf.getContext('2d');
+
+    let viewW = 1280;
+    let viewH = 720;
+    let roomBox = { x: 0, y: 0, w: 1280, h: 720 };
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = Math.max(1, rect.width);
+      viewH = Math.max(1, rect.height);
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function getEnemyRect(slotKey) {
+      const enemyId = state.assigned[slotKey] || 'guard_idle';
+      const enemy = ENEMY_MAP.get(enemyId);
+      const pos = getPos(slotKey);
+      const hFrac = getScale(enemyId, slotKey);
+      const sh = roomBox.h * hFrac;
+      const sw = sh * (2 / 3);
+      const cx = viewW * (pos.xPct / 100);
+      const floorY = viewH * (pos.yPct / 100);
+      // Visual hover for flying enemies while keeping the shared slot floor anchor exact
+      const hoverPx = enemy && enemy.hoverOffset ? enemy.hoverOffset * roomBox.h : 0;
+      const footY = floorY - hoverPx;
+      return { slotKey, enemyId, hFrac, cx, floorY, footY, x: cx - sw / 2, y: footY - sh, w: sw, h: sh };
+    }
+
+    function draw() {
+      if (!viewW || !viewH) return;
+      ctx.clearRect(0, 0, viewW, viewH);
+      ctx.fillStyle = '#07090e';
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      const sIdx = clamp(state.stage - 1, 0, 2);
+      const forge = sIdx === 1;
+      const assets = stageAssets[sIdx];
+
+      // Room background sizing (exact match to room.ts)
+      let bw = viewW * BG_OVERSCAN;
+      let bh = viewH * BG_OVERSCAN;
+      if (assets.mid.complete && assets.mid.naturalWidth > 0) {
+        const scale = Math.max(viewW / assets.mid.naturalWidth, viewH / assets.mid.naturalHeight) * BG_OVERSCAN;
+        bw = assets.mid.naturalWidth * scale;
+        bh = assets.mid.naturalHeight * scale;
+      }
+      const bx = (viewW - bw) / 2;
+      const by = (viewH - bh) / 2;
+      roomBox = { x: bx, y: by, w: bw, h: bh };
+
+      // 1. Far layer
+      if (assets.far.complete && assets.far.naturalWidth > 0) {
+        ctx.drawImage(assets.far, bx, by, bw, bh);
+      }
+
+      // 2. Mid layer
+      if (assets.mid.complete && assets.mid.naturalWidth > 0) {
+        ctx.drawImage(assets.mid, bx, by, bw, bh);
+      }
+
+      // 3. Mid emissives
+      if (state.showEmissive) {
+        if (!forge && assets.midEther.complete && assets.midEther.naturalWidth > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.42;
+          ctx.drawImage(assets.midEther, bx, by, bw, bh);
+          ctx.restore();
+        }
+        if (assets.midAmber.complete && assets.midAmber.naturalWidth > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.44;
+          ctx.drawImage(assets.midAmber, bx, by, bw, bh);
+          ctx.restore();
+        }
+      }
+
+      // 4. Enemies
+      const activeKeys = slotKeysForMode(state.mode);
+      for (let i = 0; i < activeKeys.length; i++) {
+        const slotKey = activeKeys[i];
+        const r = getEnemyRect(slotKey);
+        const enemy = ENEMY_MAP.get(r.enemyId);
+        const isFly = enemy && enemy.role === 'fly';
+        const flipX = getFlipX(r.enemyId);
+        const img = loadImg(`/assets/enemies/bastion/${r.enemyId}.webp`);
+
+        // Contact shadow sits at the shared global slot floor anchor
+        const shadowY = r.floorY;
+        ctx.save();
+        ctx.fillStyle = '#04060b';
+        ctx.globalAlpha = isFly ? 0.34 : 0.46;
+        ctx.beginPath();
+        ctx.ellipse(r.cx, shadowY + 2, r.w * (isFly ? 0.3 : 0.46), r.h * 0.048, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = isFly ? 0.55 : 0.8;
+        ctx.beginPath();
+        ctx.ellipse(r.cx, shadowY + 1, r.w * (isFly ? 0.18 : 0.34), r.h * 0.025, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        if (img.complete && img.naturalWidth > 0) {
+          if (state.rimLight) {
+            const bwBuf = spriteBuf.width;
+            const bhBuf = spriteBuf.height;
+            sCtx.globalCompositeOperation = 'source-over';
+            sCtx.clearRect(0, 0, bwBuf, bhBuf);
+            sCtx.drawImage(img, 0, 0, bwBuf, bhBuf);
+
+            sCtx.globalCompositeOperation = 'source-atop';
+            const topKey = sCtx.createLinearGradient(0, 0, 0, bhBuf * 0.52);
+            topKey.addColorStop(0, state.stage === 2 ? 'rgba(255,188,92,0.24)' : 'rgba(255,198,125,0.18)');
+            topKey.addColorStop(1, 'rgba(255,190,105,0)');
+            sCtx.fillStyle = topKey;
+            sCtx.fillRect(0, 0, bwBuf, bhBuf * 0.55);
+
+            const leftRim = sCtx.createLinearGradient(0, 0, bwBuf * 0.42, 0);
+            leftRim.addColorStop(0, state.stage === 2 ? 'rgba(255,165,65,0.22)' : 'rgba(176,120,255,0.24)');
+            leftRim.addColorStop(1, 'rgba(0,0,0,0)');
+            sCtx.fillStyle = leftRim;
+            sCtx.fillRect(0, 0, bwBuf * 0.45, bhBuf);
+
+            const rightRim = sCtx.createLinearGradient(bwBuf, 0, bwBuf * 0.62, 0);
+            rightRim.addColorStop(0, state.stage === 2 ? 'rgba(255,155,55,0.2)' : 'rgba(210,140,255,0.16)');
+            rightRim.addColorStop(1, 'rgba(0,0,0,0)');
+            sCtx.fillStyle = rightRim;
+            sCtx.fillRect(bwBuf * 0.6, 0, bwBuf * 0.4, bhBuf);
+
+            if (!isFly) {
+              const footShade = sCtx.createLinearGradient(0, bhBuf * 0.84, 0, bhBuf);
+              footShade.addColorStop(0, 'rgba(6,8,14,0)');
+              footShade.addColorStop(1, 'rgba(6,8,14,0.34)');
+              sCtx.fillStyle = footShade;
+              sCtx.fillRect(0, bhBuf * 0.84, bwBuf, bhBuf * 0.16);
+            }
+            sCtx.globalCompositeOperation = 'source-over';
+
+            ctx.save();
+            ctx.translate(r.cx, r.footY);
+            if (flipX) ctx.scale(-1, 1);
+            ctx.drawImage(spriteBuf, -r.w / 2, -r.h, r.w, r.h);
+            ctx.restore();
+          } else {
+            ctx.save();
+            ctx.translate(r.cx, r.footY);
+            if (flipX) ctx.scale(-1, 1);
+            ctx.drawImage(img, -r.w / 2, -r.h, r.w, r.h);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 5. Foreground layer (over enemies, matches room.ts occlusion)
+      if (state.showFg && assets.fg.complete && assets.fg.naturalWidth > 0) {
+        ctx.drawImage(assets.fg, bx, by, bw, bh);
+        if (state.showEmissive) {
+          if (!forge && assets.fgEther.complete && assets.fgEther.naturalWidth > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = 0.42;
+            ctx.drawImage(assets.fgEther, bx, by, bw, bh);
+            ctx.restore();
+          }
+          if (assets.fgAmber.complete && assets.fgAmber.naturalWidth > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.globalAlpha = 0.44;
+            ctx.drawImage(assets.fgAmber, bx, by, bw, bh);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 6. Guides & selection gizmos (drawn last so always readable)
+      if (state.showGuides) {
+        const floorLineY = by + bh * DEFAULT_FLOOR_NORM;
+        ctx.save();
+        // Default floor line
+        ctx.strokeStyle = 'rgba(245, 166, 72, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(0, floorLineY);
+        ctx.lineTo(viewW, floorLineY);
+        ctx.stroke();
+
+        // Viewport center 50%
+        ctx.strokeStyle = 'rgba(130, 175, 255, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(viewW * 0.5, 0);
+        ctx.lineTo(viewW * 0.5, viewH);
+        ctx.stroke();
+
+        // Game default solo center 53.2%
+        ctx.strokeStyle = 'rgba(155, 114, 255, 0.48)';
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.moveTo(viewW * 0.532, 0);
+        ctx.lineTo(viewW * 0.532, viewH);
+        ctx.stroke();
+
+        // Guide labels
+        ctx.setLineDash([]);
+        ctx.font = '10px ui-monospace, Consolas, monospace';
+        ctx.fillStyle = 'rgba(245, 166, 72, 0.85)';
+        ctx.fillText('floor 68.2% (bh)', 8, floorLineY - 5);
+        ctx.fillStyle = 'rgba(130, 175, 255, 0.8)';
+        ctx.fillText('50%', viewW * 0.5 + 4, 52);
+        ctx.fillStyle = 'rgba(185, 155, 255, 0.9)';
+        ctx.fillText('53.2%', viewW * 0.532 + 4, 65);
+        ctx.restore();
+      }
+
+      // Selection bounding box & global slot floor anchor crosshair
+      for (let i = 0; i < activeKeys.length; i++) {
+        const slotKey = activeKeys[i];
+        const r = getEnemyRect(slotKey);
+        const pos = getPos(slotKey);
+        const isActive = i === state.activeSlot;
+        ctx.save();
+        ctx.strokeStyle = isActive ? 'rgba(245, 166, 72, 0.95)' : 'rgba(255, 255, 255, 0.25)';
+        ctx.lineWidth = isActive ? 1.5 : 1;
+        ctx.setLineDash(isActive ? [5, 4] : [3, 4]);
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        ctx.setLineDash([]);
+
+        // Global slot floor anchor crosshair (cx, floorY)
+        ctx.strokeStyle = isActive ? '#3fcf8e' : 'rgba(255, 255, 255, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(r.cx - 8, r.floorY);
+        ctx.lineTo(r.cx + 8, r.floorY);
+        ctx.moveTo(r.cx, r.floorY - 8);
+        ctx.lineTo(r.cx, r.floorY + 8);
+        ctx.stroke();
+
+        // Compact floating tag
+        const tag = `${slotKey} · ${r.enemyId}  x:${round1(pos.xPct)} y:${round1(pos.yPct)} s:${round3(r.hFrac)}`;
+        ctx.font = '11px ui-monospace, Consolas, monospace';
+        const tw = ctx.measureText(tag).width + 10;
+        const tx = clamp(r.cx - tw / 2, 4, viewW - tw - 4);
+        const ty = Math.max(4, r.y - 20);
+        ctx.fillStyle = isActive ? 'rgba(15, 18, 28, 0.92)' : 'rgba(15, 18, 28, 0.65)';
+        ctx.fillRect(tx, ty, tw, 17);
+        ctx.fillStyle = isActive ? '#ffd59c' : '#c6cee8';
+        ctx.fillText(tag, tx + 5, ty + 12);
+        ctx.restore();
+      }
+    }
+
+    // Pointer interaction (drag moves global slot position; wheel scales current enemy in slot)
+    let dragging = false;
+    let dragSlotKey = 'solo';
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    function pointerPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function hitTestSlot(px, py) {
+      const keys = slotKeysForMode(state.mode);
+      for (let i = keys.length - 1; i >= 0; i--) {
+        const r = getEnemyRect(keys[i]);
+        if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      const p = pointerPos(e);
+      const keys = slotKeysForMode(state.mode);
+      const directHit = hitTestSlot(p.x, p.y);
+      state.activeSlot = directHit !== -1 ? directHit : clamp(state.activeSlot, 0, keys.length - 1);
+      dragSlotKey = keys[state.activeSlot];
+      const r = getEnemyRect(dragSlotKey);
+      if (directHit !== -1) {
+        dragOffsetX = r.cx - p.x;
+        dragOffsetY = r.floorY - p.y;
+      } else {
+        dragOffsetX = 0;
+        dragOffsetY = 0;
+      }
+      dragging = true;
+      canvas.classList.add('dragging');
+      canvas.setPointerCapture(e.pointerId);
+      syncUI();
+      draw();
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const p = pointerPos(e);
+      state.positions[dragSlotKey] = {
+        xPct: clamp(round1(((p.x + dragOffsetX) / viewW) * 100), 0, 100),
+        yPct: clamp(round1(((p.y + dragOffsetY) / viewH) * 100), 15, 105),
+      };
+      saveState();
+      syncControls();
+      syncExport();
+      draw();
+    });
+
+    function endDrag(e) {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove('dragging');
+      try { canvas.releasePointerCapture(e.pointerId); } catch {}
+    }
+
+    canvas.addEventListener('pointerup', endDrag);
+    canvas.addEventListener('pointercancel', endDrag);
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const slotKey = activeSlotKey();
+      const enemyId = activeEnemyId();
+      const step = e.shiftKey ? 0.002 : 0.01;
+      const delta = e.deltaY < 0 ? step : -step;
+      setScale(enemyId, slotKey, getScale(enemyId, slotKey) + delta);
+      syncControls();
+      syncEnemyList();
+      syncExport();
+      draw();
+    }, { passive: false });
+
+    // Keyboard nudging (moves global slot position) & overlay shortcuts
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (e.key === 'h' || e.key === 'H') {
+        state.panelCollapsed = !state.panelCollapsed;
+        saveState();
+        syncPanelVisibility();
+        return;
+      }
+      if (e.key === 'u' || e.key === 'U') {
+        state.showHud = !state.showHud;
+        saveState();
+        syncOverlays();
+        syncTopButtons();
+        return;
+      }
+      if (e.key === 'c' || e.key === 'C') {
+        state.showCards = !state.showCards;
+        saveState();
+        syncOverlays();
+        syncTopButtons();
+        return;
+      }
+
+      const step = e.shiftKey ? 1.0 : 0.2;
+      if (editTarget === 'hud') {
+        const cur = hudLayout[selectedHudId];
+        if (!cur) return;
+        if (e.key === 'ArrowLeft') cur.xPct = clamp(round1(cur.xPct - step), 0, 100);
+        else if (e.key === 'ArrowRight') cur.xPct = clamp(round1(cur.xPct + step), 0, 100);
+        else if (e.key === 'ArrowUp') cur.yPct = clamp(round1(cur.yPct - step), 0, 100);
+        else if (e.key === 'ArrowDown') cur.yPct = clamp(round1(cur.yPct + step), 0, 100);
+        else return;
+        e.preventDefault();
+        saveHudLayout();
+        syncHudTunerUI();
+        applyHudLayout();
+        return;
+      }
+
+      const slotKey = activeSlotKey();
+      const pos = getPos(slotKey);
+      let nx = pos.xPct;
+      let ny = pos.yPct;
+      if (e.key === 'ArrowLeft')  nx = clamp(round1(pos.xPct - step), 0, 100);
+      else if (e.key === 'ArrowRight') nx = clamp(round1(pos.xPct + step), 0, 100);
+      else if (e.key === 'ArrowUp')    ny = clamp(round1(pos.yPct - step), 15, 105);
+      else if (e.key === 'ArrowDown')  ny = clamp(round1(pos.yPct + step), 15, 105);
+      else return;
+
+      e.preventDefault();
+      state.positions[slotKey] = { xPct: nx, yPct: ny };
+      saveState();
+      syncControls();
+      syncExport();
+      draw();
+    });
+
+    // UI elements
+    const elStageSwitcher = document.getElementById('stageSwitcher');
+    const elModeSwitcher = document.getElementById('modeSwitcher');
+    const elToggleGuidesBtn = document.getElementById('toggleGuidesBtn');
+    const elToggleFgBtn = document.getElementById('toggleFgBtn');
+    const elToggleEmissiveBtn = document.getElementById('toggleEmissiveBtn');
+    const elToggleHudBtn = document.getElementById('toggleHudBtn');
+    const elToggleCardsBtn = document.getElementById('toggleCardsBtn');
+    const elHudOverlay = document.getElementById('hudOverlay');
+    const elCardsOverlay = document.getElementById('cardsOverlay');
+    const elHudOverlayCheck = document.getElementById('hudOverlayCheck');
+    const elCardsOverlayCheck = document.getElementById('cardsOverlayCheck');
+    const elHudClassSwitcher = document.getElementById('hudClassSwitcher');
+    const elPvHero = document.getElementById('pvHero');
+    const elPvHeroPortrait = document.getElementById('pvHeroPortrait');
+    const elPvHeroFrame = document.getElementById('pvHeroFrame');
+    const elPvHeroName = document.getElementById('pvHeroName');
+    const elPvBannerTitle = document.getElementById('pvBannerTitle');
+    const elPvBannerSub = document.getElementById('pvBannerSub');
+    const elPvMechFrame = document.getElementById('pvMechFrame');
+    const elPvMechTitle = document.getElementById('pvMechTitle');
+    const elPvMechSub = document.getElementById('pvMechSub');
+    const elPvEnemyPlateFrame = document.getElementById('pvEnemyPlateFrame');
+    const elPvEnemyPlateName = document.getElementById('pvEnemyPlateName');
+    const elPvHand = document.getElementById('pvHand');
+    const elStageWrap = document.querySelector('.stage-wrap');
+    const elEditTargetSwitcher = document.getElementById('editTargetSwitcher');
+    const elEnemyPanelWrap = document.getElementById('enemyPanelWrap');
+    const elHudPanelWrap = document.getElementById('hudPanelWrap');
+    const elHudElementList = document.getElementById('hudElementList');
+    const elHudSelectedLabel = document.getElementById('hudSelectedLabel');
+    const elHudRangeX = document.getElementById('hudRangeX');
+    const elHudInputX = document.getElementById('hudInputX');
+    const elHudRangeY = document.getElementById('hudRangeY');
+    const elHudInputY = document.getElementById('hudInputY');
+    const elHudRangeScale = document.getElementById('hudRangeScale');
+    const elHudInputScale = document.getElementById('hudInputScale');
+    const elHudJsonOut = document.getElementById('hudJsonOut');
+    const elHudClassSwitcherPanel = document.getElementById('hudClassSwitcherPanel');
+
+    const STAGE_TITLES = {
+      1: ['БАСТИОН · ОРУЖЕЙНАЯ', 'Этап 1 · Бой'],
+      2: ['БАСТИОН · КУЗНЯ', 'Этап 2 · Бой'],
+      3: ['БАСТИОН · КРИПТА', 'Этап 3 · Бой'],
+    };
+
+    const CLASS_PREVIEW = {
+      ARC: {
+        name: 'АРКАНИСТ · 58/74',
+        mechTitle: 'ИСКРЫ · 2/4',
+        mechSub: 'Резонанс готов',
+        mechFrame: 'mech-frame-arc.webp',
+        frame: 'card-frame-arc.webp',
+        heroFrame: 'hero-frame-arc.webp',
+        portrait: 'ARC.webp',
+        cards: [
+          { cost: 1, name: 'ДУГОВОЙ ЗАРЯД', art: 'ARC_10.webp' },
+          { cost: 1, name: 'ИСКРА ПУСТОТЫ', art: 'ARC_12.webp' },
+          { cost: 2, name: 'РАЗРЯД ЭФИРА', art: 'ARC_15.webp' },
+          { cost: 1, name: 'ЩИТ ЭФИРА', art: 'ARC_16.webp' },
+        ],
+      },
+      VAN: {
+        name: 'АВАНГАРД · 72/85',
+        mechTitle: 'ПЕРЕГРЕВ · 4/8',
+        mechSub: 'Стабильный темп',
+        mechFrame: 'mech-frame-van.webp',
+        frame: 'card-frame-van.webp',
+        heroFrame: 'hero-frame-van.webp',
+        portrait: 'VAN.webp',
+        cards: [
+          { cost: 1, name: 'ПРОБИТИЕ', art: 'VAN_1.webp' },
+          { cost: 1, name: 'БРОНЕЩИТ', art: 'VAN_2.webp' },
+          { cost: 2, name: 'ШКВАЛ', art: 'VAN_3.webp' },
+          { cost: 1, name: 'ЗАЛП', art: 'VAN_4.webp' },
+        ],
+      },
+      SPE: {
+        name: 'СПЕКТР · 60/68',
+        mechTitle: 'СВЯЗЬ · 3/5',
+        mechSub: 'Цепь активна',
+        mechFrame: 'mech-frame-spe.webp',
+        frame: 'card-frame-spe.webp',
+        heroFrame: 'hero-frame-spe.webp',
+        portrait: 'SPE.webp',
+        cards: [
+          { cost: 1, name: 'КЛИНОК ТЕНИ', art: 'SPE_1.webp' },
+          { cost: 0, name: 'ШАГ В ТЕНЬ', art: 'SPE_2.webp' },
+          { cost: 2, name: 'ПРИЗРАЧНЫЙ УДАР', art: 'SPE_3.webp' },
+          { cost: 1, name: 'СБОЙ', art: 'SPE_6.webp' },
+        ],
+      },
+    };
+
+    function applyHudLayout() {
+      document.querySelectorAll('.hud-item[data-hud-id]').forEach(el => {
+        const id = el.dataset.hudId;
+        const cfg = hudLayout[id] || DEFAULT_HUD_LAYOUT[id];
+        if (!cfg) return;
+        el.style.left = `${cfg.xPct}%`;
+        el.style.top = `${cfg.yPct}%`;
+        el.style.setProperty('--s', String(cfg.scale));
+        el.classList.toggle('hud-selected', editTarget === 'hud' && id === selectedHudId);
+        const tag = el.querySelector('.hud-tag');
+        if (tag) {
+          tag.textContent = `${id}  x:${round1(cfg.xPct)}% y:${round1(cfg.yPct)}% s:${Number(cfg.scale).toFixed(2)}`;
+        }
+      });
+    }
+
+    function syncHudTunerUI() {
+      const cfg = hudLayout[selectedHudId] || DEFAULT_HUD_LAYOUT.heroHud;
+      elHudSelectedLabel.textContent = selectedHudId;
+      elHudRangeX.value = cfg.xPct;
+      elHudInputX.value = cfg.xPct;
+      elHudRangeY.value = cfg.yPct;
+      elHudInputY.value = cfg.yPct;
+      elHudRangeScale.value = cfg.scale;
+      elHudInputScale.value = cfg.scale;
+
+      elHudElementList.innerHTML = '';
+      for (const item of HUD_ELEMENTS) {
+        const c = hudLayout[item.id];
+        const btn = document.createElement('button');
+        btn.className = 'enemy-item' + (item.id === selectedHudId ? ' active' : '');
+        btn.innerHTML = `<span>${item.label}</span><span class="badge">${Number(c.scale).toFixed(2)}x</span>`;
+        btn.addEventListener('click', () => {
+          selectedHudId = item.id;
+          syncHudTunerUI();
+          applyHudLayout();
+        });
+        elHudElementList.appendChild(btn);
+      }
+
+      elHudJsonOut.value = JSON.stringify({
+        version: 1,
+        reference: { viewport: '16:9', anchor: 'center', units: 'pct_and_scale' },
+        elements: hudLayout,
+      }, null, 2);
+
+      elHudClassSwitcherPanel.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.dataset.cls === state.hudClass);
+      });
+    }
+
+    function syncEditTargetUI() {
+      const isHud = editTarget === 'hud';
+      elStageWrap.classList.toggle('hud-edit-mode', isHud);
+      elEnemyPanelWrap.classList.toggle('panel-mode-hidden', isHud);
+      elHudPanelWrap.classList.toggle('panel-mode-hidden', !isHud);
+      elEditTargetSwitcher.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.dataset.target === editTarget);
+      });
+      if (isHud) {
+        state.showHud = true;
+        state.showCards = true;
+        saveState();
+        syncOverlays();
+        syncTopButtons();
+        syncHudTunerUI();
+      }
+      applyHudLayout();
+    }
+
+    function syncOverlays() {
+      const cls = CLASS_PREVIEW[state.hudClass] || CLASS_PREVIEW.ARC;
+      const [title, sub] = STAGE_TITLES[state.stage] || STAGE_TITLES[1];
+      const enemy = ENEMY_MAP.get(activeEnemyId());
+      const isBossEnemy = enemy && enemy.role === 'boss';
+
+      elHudOverlay.classList.toggle('hidden', !state.showHud);
+      elCardsOverlay.classList.toggle('hidden', !state.showCards);
+      elHudOverlayCheck.checked = !!state.showHud;
+      elCardsOverlayCheck.checked = !!state.showCards;
+
+      elPvHero.classList.toggle('frame-van', state.hudClass === 'VAN');
+      elPvHeroPortrait.src = `/assets/portraits/${cls.portrait}`;
+      elPvHeroFrame.src = `/assets/${cls.heroFrame}`;
+      elPvHeroName.textContent = cls.name;
+      elPvBannerTitle.textContent = title;
+      elPvBannerSub.textContent = sub;
+      elPvMechFrame.src = `/assets/${cls.mechFrame}`;
+      elPvMechTitle.textContent = cls.mechTitle;
+      elPvMechSub.textContent = cls.mechSub;
+      elPvEnemyPlateFrame.src = `/assets/${isBossEnemy ? 'boss-frame.webp' : 'enemy-frame.webp'}`;
+      elPvEnemyPlateName.textContent = `1 · ${enemy ? enemy.label.toUpperCase() : 'СТРАЖ'}`;
+
+      elPvHand.innerHTML = `<div class="hud-tag"></div>` + cls.cards.map((c, idx) => {
+        const n = (idx - 1.5).toFixed(1);
+        return `
+          <div class="pv-slot" style="--n:${n}">
+            <div class="pv-card">
+              <div class="pv-card-art"><img src="/assets/cards/${c.art}" alt="" draggable="false" /></div>
+              <img class="pv-card-frame" src="/assets/${cls.frame}" alt="" draggable="false" />
+              <div class="pv-card-cost">${c.cost}</div>
+              <div class="pv-card-name">${c.name}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      elHudClassSwitcher.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.dataset.cls === state.hudClass);
+      });
+      if (elHudClassSwitcherPanel) {
+        elHudClassSwitcherPanel.querySelectorAll('button').forEach(b => {
+          b.classList.toggle('active', b.dataset.cls === state.hudClass);
+        });
+      }
+      applyHudLayout();
+    }
+    const elPanelToggleBtn = document.getElementById('panelToggleBtn');
+    const elPanel = document.getElementById('panel');
+    const elSlotTabs = document.getElementById('slotTabs');
+    const elStageFilter = document.getElementById('stageFilter');
+    const elEnemyList = document.getElementById('enemyList');
+    const elEnemyCount = document.getElementById('enemyCount');
+    const elSlotPosLabel = document.getElementById('slotPosLabel');
+    const elSelectedLabel = document.getElementById('selectedLabel');
+    const elScaleSourceHint = document.getElementById('scaleSourceHint');
+    const elRangeX = document.getElementById('rangeX');
+    const elInputX = document.getElementById('inputX');
+    const elRangeY = document.getElementById('rangeY');
+    const elInputY = document.getElementById('inputY');
+    const elRangeScale = document.getElementById('rangeScale');
+    const elInputScale = document.getElementById('inputScale');
+    const elBottomReadout = document.getElementById('bottomReadout');
+    const elHeightReadout = document.getElementById('heightReadout');
+    const elFlipXCheck = document.getElementById('flipXCheck');
+    const elRimLightCheck = document.getElementById('rimLightCheck');
+    const elJsonOut = document.getElementById('jsonOut');
+    const elTunedCount = document.getElementById('tunedCount');
+    const elToast = document.getElementById('toast');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      elToast.textContent = msg;
+      elToast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => elToast.classList.remove('show'), 1400);
+    }
+
+    function countCustomScales() {
+      let n = 0;
+      for (const map of Object.values(state.scales)) {
+        if (map && typeof map === 'object') n += Object.keys(map).length;
+      }
+      return n;
+    }
+
+    function buildCurrentPayload() {
+      const slotKey = activeSlotKey();
+      const enemyId = activeEnemyId();
+      const pos = getPos(slotKey);
+      return {
+        slot: slotKey,
+        position: { xPct: round1(pos.xPct), yPct: round1(pos.yPct), bottomPct: round1(100 - pos.yPct) },
+        enemyId,
+        hFrac: round3(getScale(enemyId, slotKey)),
+        flipX: getFlipX(enemyId),
+      };
+    }
+
+    function buildFullExportPayload() {
+      const positions = {};
+      for (const k of Object.keys(DEFAULT_POSITIONS)) {
+        const p = getPos(k);
+        positions[k] = { xPct: round1(p.xPct), yPct: round1(p.yPct) };
+      }
+      const flipEntries = Object.entries(state.flipX).filter(([, v]) => Boolean(v));
+      const payload = {
+        version: 2,
+        reference: { viewport: '16:9', bgOverscan: BG_OVERSCAN, defaultFloorNorm: DEFAULT_FLOOR_NORM },
+        positions,
+        scales: state.scales,
+      };
+      if (flipEntries.length > 0) {
+        payload.flipX = Object.fromEntries(flipEntries);
+      }
+      return payload;
+    }
+
+    function buildPositionsPayload() {
+      const positions = {};
+      for (const k of Object.keys(DEFAULT_POSITIONS)) {
+        const p = getPos(k);
+        positions[k] = { xPct: round1(p.xPct), yPct: round1(p.yPct) };
+      }
+      return { version: 2, positions };
+    }
+
+    function syncExport() {
+      const count = countCustomScales();
+      elTunedCount.textContent = `${count} scale${count === 1 ? '' : 's'}`;
+      let payload;
+      if (state.exportMode === 'current') payload = buildCurrentPayload();
+      else if (state.exportMode === 'positions') payload = buildPositionsPayload();
+      else payload = buildFullExportPayload();
+      elJsonOut.value = JSON.stringify(payload, null, 2);
+
+      document.getElementById('exportModeFull').classList.toggle('active', state.exportMode === 'full');
+      document.getElementById('exportModeCurrent').classList.toggle('active', state.exportMode === 'current');
+      document.getElementById('exportModePositions').classList.toggle('active', state.exportMode === 'positions');
+    }
+
+    function syncControls() {
+      const slotKey = activeSlotKey();
+      const enemyId = activeEnemyId();
+      const pos = getPos(slotKey);
+      const scale = getScale(enemyId, slotKey);
+      const custom = hasCustomScale(enemyId, slotKey);
+
+      elSlotPosLabel.textContent = slotKey;
+      elSelectedLabel.textContent = `${enemyId} @ ${slotKey}`;
+      elScaleSourceHint.textContent = custom ? 'custom (saved)' : 'default';
+      elScaleSourceHint.style.color = custom ? 'var(--ok)' : 'var(--muted)';
+
+      elRangeX.value = pos.xPct;
+      elInputX.value = pos.xPct;
+      elRangeY.value = pos.yPct;
+      elInputY.value = pos.yPct;
+      elRangeScale.value = scale;
+      elInputScale.value = scale;
+      elBottomReadout.textContent = `bottom: ${round1(100 - pos.yPct)}%`;
+      elHeightReadout.textContent = `height: ${round1(scale * 100)}% of room`;
+      elFlipXCheck.checked = getFlipX(enemyId);
+      elRimLightCheck.checked = !!state.rimLight;
+    }
+
+    function syncSlotTabs() {
+      const keys = slotKeysForMode(state.mode);
+      elSlotTabs.innerHTML = '';
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const enemyId = state.assigned[key] || 'guard_idle';
+        const btn = document.createElement('button');
+        btn.className = 'slot-btn' + (i === state.activeSlot ? ' active' : '');
+        btn.textContent = `${SLOT_SHORT_LABELS[key]}: ${enemyId.replace('_idle', '')}`;
+        btn.title = `${key} (${enemyId})`;
+        btn.addEventListener('click', () => {
+          state.activeSlot = i;
+          saveState();
+          syncUI();
+          draw();
+        });
+        elSlotTabs.appendChild(btn);
+      }
+    }
+
+    function syncEnemyList() {
+      const slotKey = activeSlotKey();
+      const activeId = activeEnemyId();
+      const filtered = state.filter === 'all'
+        ? ENEMIES
+        : ENEMIES.filter(e => String(e.stage) === String(state.filter));
+      elEnemyCount.textContent = String(filtered.length);
+      elEnemyList.innerHTML = '';
+
+      for (const enemy of filtered) {
+        const btn = document.createElement('button');
+        btn.className = 'enemy-item' + (enemy.id === activeId ? ' active' : '');
+        const isTuned = hasCustomScale(enemy.id, slotKey);
+        btn.innerHTML = `<span>${enemy.label}</span><span class="badge ${isTuned ? 'tuned' : ''}">${isTuned ? 's:' + round3(getScale(enemy.id, slotKey)) : 'S' + enemy.stage}</span>`;
+        btn.title = enemy.id;
+        btn.addEventListener('click', () => {
+          state.assigned[slotKey] = enemy.id;
+          saveState();
+          syncUI();
+          draw();
+        });
+        elEnemyList.appendChild(btn);
+      }
+    }
+
+    function syncPanelVisibility() {
+      elPanel.classList.toggle('collapsed', !!state.panelCollapsed);
+      elPanelToggleBtn.textContent = state.panelCollapsed ? 'Show Panel' : 'Hide Panel';
+    }
+
+    function syncTopButtons() {
+      elStageSwitcher.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.stage) === state.stage);
+      });
+      elModeSwitcher.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.mode) === state.mode);
+      });
+      elStageFilter.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', b.dataset.filter === String(state.filter));
+      });
+      elToggleGuidesBtn.classList.toggle('active', !!state.showGuides);
+      elToggleFgBtn.classList.toggle('active', !!state.showFg);
+      elToggleEmissiveBtn.classList.toggle('active', !!state.showEmissive);
+      elToggleHudBtn.classList.toggle('active', !!state.showHud);
+      elToggleCardsBtn.classList.toggle('active', !!state.showCards);
+    }
+
+    function syncUI() {
+      syncTopButtons();
+      syncPanelVisibility();
+      syncOverlays();
+      syncSlotTabs();
+      syncEnemyList();
+      syncControls();
+      syncExport();
+    }
+
+    // Event bindings
+    elStageSwitcher.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-stage]');
+      if (!btn) return;
+      state.stage = Number(btn.dataset.stage);
+      saveState();
+      syncTopButtons();
+      syncOverlays();
+      syncExport();
+      draw();
+    });
+
+    elModeSwitcher.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn) return;
+      state.mode = Number(btn.dataset.mode);
+      state.activeSlot = clamp(state.activeSlot, 0, slotKeysForMode(state.mode).length - 1);
+      saveState();
+      syncUI();
+      draw();
+    });
+
+    elStageFilter.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-filter]');
+      if (!btn) return;
+      state.filter = btn.dataset.filter;
+      saveState();
+      syncTopButtons();
+      syncEnemyList();
+    });
+
+    elToggleGuidesBtn.addEventListener('click', () => {
+      state.showGuides = !state.showGuides;
+      saveState();
+      syncTopButtons();
+      draw();
+    });
+
+    elToggleFgBtn.addEventListener('click', () => {
+      state.showFg = !state.showFg;
+      saveState();
+      syncTopButtons();
+      draw();
+    });
+
+    elToggleEmissiveBtn.addEventListener('click', () => {
+      state.showEmissive = !state.showEmissive;
+      saveState();
+      syncTopButtons();
+      draw();
+    });
+
+    elToggleHudBtn.addEventListener('click', () => {
+      state.showHud = !state.showHud;
+      saveState();
+      syncOverlays();
+      syncTopButtons();
+    });
+
+    elToggleCardsBtn.addEventListener('click', () => {
+      state.showCards = !state.showCards;
+      saveState();
+      syncOverlays();
+      syncTopButtons();
+    });
+
+    elHudOverlayCheck.addEventListener('change', () => {
+      state.showHud = elHudOverlayCheck.checked;
+      saveState();
+      syncOverlays();
+      syncTopButtons();
+    });
+
+    elCardsOverlayCheck.addEventListener('change', () => {
+      state.showCards = elCardsOverlayCheck.checked;
+      saveState();
+      syncOverlays();
+      syncTopButtons();
+    });
+
+    elHudClassSwitcher.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cls]');
+      if (!btn) return;
+      state.hudClass = btn.dataset.cls;
+      saveState();
+      syncOverlays();
+    });
+
+    elPanelToggleBtn.addEventListener('click', () => {
+      state.panelCollapsed = !state.panelCollapsed;
+      saveState();
+      syncPanelVisibility();
+    });
+
+    function bindPosInput(rangeEl, numEl, key, min, max) {
+      const onChange = (raw) => {
+        const val = parseFloat(raw);
+        if (Number.isNaN(val)) return;
+        const slotKey = activeSlotKey();
+        const pos = getPos(slotKey);
+        state.positions[slotKey] = {
+          ...pos,
+          [key]: clamp(round1(val), min, max),
+        };
+        saveState();
+        syncControls();
+        syncExport();
+        draw();
+      };
+      rangeEl.addEventListener('input', () => onChange(rangeEl.value));
+      numEl.addEventListener('input', () => onChange(numEl.value));
+    }
+
+    bindPosInput(elRangeX, elInputX, 'xPct', 0, 100);
+    bindPosInput(elRangeY, elInputY, 'yPct', 15, 105);
+
+    const onScaleChange = (raw) => {
+      const val = parseFloat(raw);
+      if (Number.isNaN(val)) return;
+      setScale(activeEnemyId(), activeSlotKey(), val);
+      syncControls();
+      syncEnemyList();
+      syncExport();
+      draw();
+    };
+    elRangeScale.addEventListener('input', () => onScaleChange(elRangeScale.value));
+    elInputScale.addEventListener('input', () => onScaleChange(elInputScale.value));
+
+    elFlipXCheck.addEventListener('change', () => {
+      const enemyId = activeEnemyId();
+      if (elFlipXCheck.checked) state.flipX[enemyId] = true;
+      else delete state.flipX[enemyId];
+      saveState();
+      syncExport();
+      draw();
+    });
+
+    elRimLightCheck.addEventListener('change', () => {
+      state.rimLight = elRimLightCheck.checked;
+      saveState();
+      draw();
+    });
+
+    document.getElementById('center50Btn').addEventListener('click', () => {
+      const slotKey = activeSlotKey();
+      state.positions[slotKey] = { ...getPos(slotKey), xPct: 50.0 };
+      saveState();
+      syncUI();
+      draw();
+    });
+
+    document.getElementById('center532Btn').addEventListener('click', () => {
+      const slotKey = activeSlotKey();
+      state.positions[slotKey] = { ...getPos(slotKey), xPct: 53.2 };
+      saveState();
+      syncUI();
+      draw();
+    });
+
+    document.getElementById('floorResetBtn').addEventListener('click', () => {
+      const slotKey = activeSlotKey();
+      state.positions[slotKey] = { ...getPos(slotKey), yPct: 68.2 };
+      saveState();
+      syncUI();
+      draw();
+    });
+
+    document.getElementById('resetSlotPosBtn').addEventListener('click', () => {
+      const slotKey = activeSlotKey();
+      state.positions[slotKey] = { ...DEFAULT_POSITIONS[slotKey] };
+      saveState();
+      syncUI();
+      draw();
+      showToast(`Reset position: ${slotKey}`);
+    });
+
+    document.getElementById('resetEnemyScaleBtn').addEventListener('click', () => {
+      const slotKey = activeSlotKey();
+      const enemyId = activeEnemyId();
+      if (state.scales[enemyId]) {
+        delete state.scales[enemyId][slotKey];
+        if (Object.keys(state.scales[enemyId]).length === 0) delete state.scales[enemyId];
+      }
+      saveState();
+      syncUI();
+      draw();
+      showToast(`Reset scale: ${enemyId} @ ${slotKey}`);
+    });
+
+    document.getElementById('resetAllBtn').addEventListener('click', () => {
+      if (!confirm('Сбросить все глобальные позиции слотов и масштабы врагов?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state = createInitialState();
+      syncUI();
+      draw();
+      showToast('All reset');
+    });
+
+    document.getElementById('exportModeFull').addEventListener('click', () => {
+      state.exportMode = 'full';
+      saveState();
+      syncExport();
+    });
+    document.getElementById('exportModeCurrent').addEventListener('click', () => {
+      state.exportMode = 'current';
+      saveState();
+      syncExport();
+    });
+    document.getElementById('exportModePositions').addEventListener('click', () => {
+      state.exportMode = 'positions';
+      saveState();
+      syncExport();
+    });
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(label);
+      } catch {
+        elJsonOut.select();
+        document.execCommand('copy');
+        showToast(label);
+      }
+    }
+
+    document.getElementById('copyCurrentBtn').addEventListener('click', () => {
+      copyText(JSON.stringify(buildCurrentPayload(), null, 2), 'Copied current slot JSON');
+    });
+
+    document.getElementById('copyAllBtn').addEventListener('click', () => {
+      copyText(JSON.stringify(buildFullExportPayload(), null, 2), 'Copied ALL (positions + scales)');
+    });
+
+    // Edit target switcher (Enemies | HUD)
+    elEditTargetSwitcher.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-target]');
+      if (!btn) return;
+      editTarget = btn.dataset.target;
+      syncEditTargetUI();
+    });
+
+    // HUD direct drag & wheel scaling
+    let hudDragging = false;
+    let hudDragEl = null;
+    let hudDragOffX = 0;
+    let hudDragOffY = 0;
+
+    document.querySelectorAll('.hud-item[data-hud-id]').forEach(el => {
+      el.addEventListener('pointerdown', (e) => {
+        if (editTarget !== 'hud') return;
+        e.stopPropagation();
+        const id = el.dataset.hudId;
+        selectedHudId = id;
+        const rect = elStageWrap.getBoundingClientRect();
+        const cfg = hudLayout[id];
+        hudDragOffX = rect.left + (cfg.xPct / 100) * rect.width - e.clientX;
+        hudDragOffY = rect.top + (cfg.yPct / 100) * rect.height - e.clientY;
+        hudDragging = true;
+        hudDragEl = el;
+        el.classList.add('hud-dragging');
+        el.setPointerCapture(e.pointerId);
+        syncHudTunerUI();
+        applyHudLayout();
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!hudDragging || hudDragEl !== el) return;
+        const rect = elStageWrap.getBoundingClientRect();
+        const xPct = clamp(round1(((e.clientX + hudDragOffX - rect.left) / rect.width) * 100), 0, 100);
+        const yPct = clamp(round1(((e.clientY + hudDragOffY - rect.top) / rect.height) * 100), 0, 100);
+        hudLayout[selectedHudId] = { ...hudLayout[selectedHudId], xPct, yPct };
+        saveHudLayout();
+        syncHudTunerUI();
+        applyHudLayout();
+      });
+
+      const endHudDrag = (e) => {
+        if (!hudDragging || hudDragEl !== el) return;
+        hudDragging = false;
+        el.classList.remove('hud-dragging');
+        try { el.releasePointerCapture(e.pointerId); } catch {}
+        hudDragEl = null;
+      };
+      el.addEventListener('pointerup', endHudDrag);
+      el.addEventListener('pointercancel', endHudDrag);
+
+      el.addEventListener('wheel', (e) => {
+        if (editTarget !== 'hud') return;
+        e.preventDefault();
+        e.stopPropagation();
+        selectedHudId = el.dataset.hudId;
+        const step = e.shiftKey ? 0.01 : 0.04;
+        const delta = e.deltaY < 0 ? step : -step;
+        const cur = hudLayout[selectedHudId];
+        cur.scale = clamp(Math.round((cur.scale + delta) * 100) / 100, 0.4, 2.0);
+        saveHudLayout();
+        syncHudTunerUI();
+        applyHudLayout();
+      }, { passive: false });
+    });
+
+    function bindHudInput(rangeEl, numEl, key, min, max, roundFn) {
+      const onChange = (raw) => {
+        const val = parseFloat(raw);
+        if (Number.isNaN(val)) return;
+        hudLayout[selectedHudId] = {
+          ...hudLayout[selectedHudId],
+          [key]: clamp(roundFn(val), min, max),
+        };
+        saveHudLayout();
+        syncHudTunerUI();
+        applyHudLayout();
+      };
+      rangeEl.addEventListener('input', () => onChange(rangeEl.value));
+      numEl.addEventListener('input', () => onChange(numEl.value));
+    }
+
+    bindHudInput(elHudRangeX, elHudInputX, 'xPct', 0, 100, round1);
+    bindHudInput(elHudRangeY, elHudInputY, 'yPct', 0, 100, round1);
+    bindHudInput(elHudRangeScale, elHudInputScale, 'scale', 0.4, 2.0, v => Math.round(v * 100) / 100);
+
+    elHudClassSwitcherPanel.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-cls]');
+      if (!btn) return;
+      state.hudClass = btn.dataset.cls;
+      saveState();
+      syncOverlays();
+      syncHudTunerUI();
+    });
+
+    document.getElementById('resetHudElBtn').addEventListener('click', () => {
+      hudLayout[selectedHudId] = { ...DEFAULT_HUD_LAYOUT[selectedHudId] };
+      saveHudLayout();
+      syncHudTunerUI();
+      applyHudLayout();
+      showToast(`Reset HUD: ${selectedHudId}`);
+    });
+
+    document.getElementById('resetAllHudBtn').addEventListener('click', () => {
+      if (!confirm('Сбросить все позиции и масштабы HUD?')) return;
+      localStorage.removeItem(HUD_STORAGE_KEY);
+      hudLayout = cloneDefaultHudLayout();
+      syncHudTunerUI();
+      applyHudLayout();
+      showToast('All HUD reset');
+    });
+
+    document.getElementById('copyHudJsonBtn').addEventListener('click', () => {
+      copyText(elHudJsonOut.value, 'Copied HUD JSON');
+    });
+
+    new ResizeObserver(resize).observe(canvas);
+    syncUI();
+    syncEditTargetUI();
+    resize();
+  </script>
+</body>
+</html>
