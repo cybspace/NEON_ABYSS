@@ -31,8 +31,8 @@
     <div>${_.hp} / ${_.maxHP} HP　·　Сид ${d.seed}</div><button class="primary" data-cmd="restart">Сыграть ещё</button></section>`:`
     <section class="controls${n?` opening`:``}">
     <div class="resources panel"><div class="energyBadge"><img src="./assets/energy-frame.webp" alt="" class="frameBg" draggable="false"><strong>⚡ ${d.energy}</strong><em>Энергия</em></div><div class="mechBadge">${h}</div>
-    ${d.minions.length?`<div class="minionsRow">${d.minions.map(e=>`<span>${e.slot+1} · ${e.hp} HP · ⚔ ${e.power}${e.taunt?` ◈`:``}</span>`).join(``)}
-    ${d.enemies.map((e,t)=>e.hp?`<button data-aim="${e.id}" aria-pressed="${s===e.id}">Цель ${t+1}</button>`:``).join(``)}</div>`:``}</div>
+    ${d.minions.length?`<div class="minionsRow">${d.minions.map(e=>`<span class="minionChip${e.taunt?` hasTaunt`:``}"><strong>${e.taunt?`Страж`:`Дух`} ${e.slot+1}</strong><b>${e.hp} HP</b><em>⚔ ${e.power}${e.taunt?` ◈`:``}</em></span>`).join(``)}
+    ${d.enemies.map((e,t)=>e.hp?`<button class="aimChip" data-aim="${e.id}" aria-pressed="${s===e.id}">Цель ${t+1}</button>`:``).join(``)}</div>`:``}</div>
     <div class="handArea">
     <div class="hint" role="status">${n?`<small>Стартовая рука</small>`:``}${T}</div>
     <div class="row">
